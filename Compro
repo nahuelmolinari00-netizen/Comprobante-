@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="El Chiqui">
+<title>Despensa el Chiqui · Comprobantes</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+–ink: #1a1a2e;
+–paper: #faf8f3;
+–accent: #c8953a;
+–accent-light: #f5e8d0;
+–muted: #7a7a8a;
+–border: #e2ddd6;
+–white: #ffffff;
+–shadow: 0 4px 24px rgba(26,26,46,0.10);
+–shadow-lg: 0 12px 48px rgba(26,26,46,0.18);
+–green: #25d366;
+}
+
+- { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+font-family: ‘DM Sans’, sans-serif;
+background: var(–paper);
+color: var(–ink);
+min-height: 100vh;
+padding-bottom: env(safe-area-inset-bottom);
+}
+
+header {
+background: var(–ink);
+color: var(–white);
+padding: 16px 20px;
+padding-top: calc(16px + env(safe-area-inset-top));
+display: flex;
+align-items: center;
+justify-content: space-between;
+position: sticky;
+top: 0;
+z-index: 100;
+}
+.logo { font-family: ‘DM Serif Display’, serif; font-size: 1.25rem; color: var(–accent); }
+.logo span { color: var(–white); font-size: 0.75rem; display: block; font-family: ‘DM Sans’, sans-serif; color: #aaa; letter-spacing: 1px; text-transform: uppercase; }
+.num-badge {
+background: var(–accent);
+color: var(–ink);
+border-radius: 8px;
+padding: 6px 12px;
+font-family: ‘DM Serif Display’, serif;
+font-size: 1rem;
+font-weight: 700;
+}
+
+/* TABS */
+.tabs {
+display: flex;
+background: var(–white);
+border-bottom: 2px solid var(–border);
+position: sticky;
+top: calc(62px + env(safe-area-inset-top));
+z-index: 99;
+}
+.tab {
+flex: 1;
+padding: 13px;
+text-align: center;
+font-size: 0.82rem;
+font-weight: 600;
+color: var(–muted);
+cursor: pointer;
+border-bottom: 3px solid transparent;
+transition: all 0.2s;
+background: none;
+border-top: none;
+border-left: none;
+border-right: none;
+font-family: ‘DM Sans’, sans-serif;
+}
+.tab.active { color: var(–accent); border-bottom-color: var(–accent); }
+
+.panel { display: none; padding: 20px; }
+.panel.active { display: block; }
+
+/* FORM */
+.section-title {
+font-family: ‘DM Serif Display’, serif;
+font-size: 1rem;
+color: var(–ink);
+margin: 20px 0 12px;
+padding-bottom: 8px;
+border-bottom: 2px solid var(–accent);
+display: flex;
+align-items: center;
+gap: 6px;
+}
+.section-title:first-child { margin-top: 0; }
+
+.field { margin-bottom: 14px; }
+label {
+display: block;
+font-size: 0.68rem;
+font-weight: 700;
+letter-spacing: 0.8px;
+text-transform: uppercase;
+color: var(–muted);
+margin-bottom: 5px;
+}
+input, select, textarea {
+width: 100%;
+padding: 12px 14px;
+border: 1.5px solid var(–border);
+border-radius: 10px;
+font-family: ‘DM Sans’, sans-serif;
+font-size: 1rem;
+color: var(–ink);
+background: var(–white);
+outline: none;
+-webkit-appearance: none;
+appearance: none;
+}
+input:focus, select:focus, textarea:focus {
+border-color: var(–accent);
+box-shadow: 0 0 0 3px var(–accent-light);
+}
+textarea { resize: vertical; min-height: 70px; }
+
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+/* ITEMS */
+.item-card {
+background: var(–white);
+border: 1.5px solid var(–border);
+border-radius: 12px;
+padding: 14px;
+margin-bottom: 10px;
+position: relative;
+}
+.item-card .item-desc { margin-bottom: 10px; }
+.item-card .item-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.item-total {
+text-align: right;
+font-size: 0.8rem;
+color: var(–muted);
+margin-top: 6px;
+}
+.item-total strong { color: var(–accent); font-size: 0.95rem; }
+.btn-remove {
+position: absolute;
+top: 10px; right: 10px;
+background: #fdecea;
+border: none;
+border-radius: 6px;
+color: #c0392b;
+font-size: 0.75rem;
+padding: 4px 8px;
+cursor: pointer;
+font-family: ‘DM Sans’, sans-serif;
+font-weight: 600;
+}
+
+.btn-add-item {
+background: var(–accent-light);
+color: var(–accent);
+border: 1.5px dashed var(–accent);
+border-radius: 10px;
+padding: 12px;
+font-family: ‘DM Sans’, sans-serif;
+font-size: 0.9rem;
+font-weight: 600;
+cursor: pointer;
+width: 100%;
+margin-bottom: 20px;
+}
+
+/* TOTALS BOX */
+.totals-box {
+background: var(–ink);
+color: var(–white);
+border-radius: 14px;
+padding: 16px 18px;
+margin-bottom: 20px;
+}
+.totals-row {
+display: flex;
+justify-content: space-between;
+padding: 4px 0;
+font-size: 0.88rem;
+}
+.totals-row .lbl { color: #aaa; }
+.totals-row.grand {
+border-top: 1px solid rgba(255,255,255,0.2);
+margin-top: 8px;
+padding-top: 10px;
+font-size: 1.15rem;
+font-weight: 700;
+color: var(–accent);
+}
+
+/* ACTION BUTTONS */
+.actions { display: grid; gap: 10px; margin-bottom: 30px; }
+.btn {
+padding: 15px;
+border-radius: 12px;
+font-family: ‘DM Sans’, sans-serif;
+font-size: 0.95rem;
+font-weight: 700;
+cursor: pointer;
+border: none;
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 8px;
+width: 100%;
+letter-spacing: 0.2px;
+}
+.btn-preview { background: var(–ink); color: var(–white); }
+.btn-pdf { background: var(–accent); color: var(–white); }
+.btn-whatsapp { background: var(–green); color: var(–white); font-size: 1rem; }
+
+/* PREVIEW PANEL */
+#receipt {
+background: var(–white);
+border-radius: 12px;
+box-shadow: var(–shadow-lg);
+padding: 24px 20px;
+margin-bottom: 20px;
+font-size: 0.85rem;
+}
+.r-top {
+display: flex;
+justify-content: space-between;
+align-items: flex-start;
+margin-bottom: 18px;
+padding-bottom: 14px;
+border-bottom: 2px solid var(–ink);
+}
+.r-commerce { font-family: ‘DM Serif Display’, serif; font-size: 1.1rem; }
+.r-commerce .sub { font-family: ‘DM Sans’, sans-serif; font-size: 0.7rem; color: var(–muted); margin-top: 2px; }
+.r-badge { background: var(–ink); color: var(–accent); border-radius: 8px; padding: 8px 12px; text-align: right; }
+.r-badge .type { font-size: 0.6rem; color: #aaa; letter-spacing: 1px; text-transform: uppercase; }
+.r-badge .num { font-family: ‘DM Serif Display’, serif; font-size: 1.1rem; }
+
+.r-meta {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 10px;
+background: var(–paper);
+border-radius: 8px;
+padding: 12px;
+margin-bottom: 16px;
+font-size: 0.78rem;
+}
+.r-meta .lbl { font-size: 0.6rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(–muted); margin-bottom: 2px; }
+
+table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 0.8rem; }
+thead tr { background: var(–ink); color: var(–white); }
+thead th { padding: 7px 8px; font-size: 0.62rem; letter-spacing: 1px; text-transform: uppercase; text-align: left; }
+thead th:last-child { text-align: right; }
+tbody tr { border-bottom: 1px solid var(–border); }
+tbody td { padding: 8px; color: var(–ink); }
+tbody td:last-child { text-align: right; font-weight: 600; }
+tbody td.muted { color: var(–muted); }
+
+.r-totals { border-top: 1.5px solid var(–border); padding-top: 10px; }
+.r-totals .row { display: flex; justify-content: space-between; padding: 3px 0; font-size: 0.8rem; color: var(–muted); }
+.r-totals .row.grand { font-size: 1rem; font-weight: 700; color: var(–ink); border-top: 1.5px solid var(–ink); margin-top: 6px; padding-top: 8px; }
+.r-totals .row.grand .amt { color: var(–accent); }
+
+.r-notes { margin-top: 12px; background: var(–accent-light); border-left: 3px solid var(–accent); border-radius: 0 6px 6px 0; padding: 8px 12px; font-size: 0.75rem; display: none; }
+.r-footer { margin-top: 16px; padding-top: 10px; border-top: 1px dashed var(–border); text-align: center; font-size: 0.68rem; color: var(–muted); }
+
+.status-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 99px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; }
+.status-pagado { background: #d4edda; color: #155724; }
+.status-pendiente { background: #fff3cd; color: #856404; }
+.status-cancelado { background: #f8d7da; color: #721c24; }
+
+/* TOAST */
+.toast {
+position: fixed;
+bottom: calc(24px + env(safe-area-inset-bottom));
+left: 50%; transform: translateX(-50%) translateY(80px);
+background: var(–ink);
+color: var(–white);
+padding: 12px 22px;
+border-radius: 99px;
+font-size: 0.85rem;
+font-weight: 600;
+box-shadow: var(–shadow-lg);
+opacity: 0;
+transition: all 0.35s cubic-bezier(0.34,1.56,0.64,1);
+z-index: 999;
+white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+/* Install banner */
+.install-banner {
+background: var(–accent-light);
+border: 1.5px solid var(–accent);
+border-radius: 12px;
+padding: 12px 16px;
+margin-bottom: 20px;
+font-size: 0.82rem;
+color: var(–ink);
+display: none;
+}
+.install-banner strong { color: var(–accent); }
+.install-banner .close-banner {
+float: right;
+background: none;
+border: none;
+font-size: 1.1rem;
+cursor: pointer;
+color: var(–muted);
+}
+</style>
+
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Despensa el Chiqui <span>Comprobantes de pago</span></div>
+  </div>
+  <div class="num-badge" id="hdr-num">#0001</div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('form')">📝 Comprobante</button>
+  <button class="tab" onclick="switchTab('preview')">👁 Vista previa</button>
+</div>
+
+<div class="panel active" id="tab-form">
+
+  <!-- Banner instalar en iPhone -->
+
+  <div class="install-banner" id="install-banner">
+    <button class="close-banner" onclick="document.getElementById('install-banner').style.display='none'">✕</button>
+    <strong>💡 Guardá esta app:</strong> Tocá <strong>Compartir ↑</strong> en Safari → <strong>"Agregar a pantalla de inicio"</strong>
+  </div>
+
+  <div class="section-title">🧾 Comprobante</div>
+  <div class="row3" style="margin-bottom:14px">
+    <div class="field">
+      <label>Tipo</label>
+      <select id="receiptType" oninput="updatePreview()">
+        <option>Recibo</option>
+        <option>Factura</option>
+        <option>Ticket</option>
+        <option>Presupuesto</option>
+        <option>Nota de débito</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>N°</label>
+      <input type="number" id="receiptNum" value="1" min="1" oninput="updatePreview();document.getElementById('hdr-num').textContent='#'+pad(this.value)">
+    </div>
+    <div class="field">
+      <label>Fecha</label>
+      <input type="date" id="receiptDate" oninput="updatePreview()">
+    </div>
+  </div>
+  <div class="row2" style="margin-bottom:14px">
+    <div class="field">
+      <label>Estado</label>
+      <select id="receiptStatus" oninput="updatePreview()">
+        <option value="pagado">✅ Pagado</option>
+        <option value="pendiente">⏳ Pendiente</option>
+        <option value="cancelado">❌ Cancelado</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Método de pago</label>
+      <select id="paymentMethod" oninput="updatePreview()">
+        <option>Efectivo</option>
+        <option>Transferencia</option>
+        <option>Débito</option>
+        <option>Crédito</option>
+        <option>Mercado Pago</option>
+        <option>Cheque</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="section-title">👤 Cliente</div>
+  <div class="field"><label>Nombre</label><input type="text" id="clientName" placeholder="Juan Pérez" oninput="updatePreview()"></div>
+  <div class="field"><label>Teléfono WhatsApp (con código de país)</label><input type="tel" id="clientPhone" placeholder="+54 9 3775 123456" oninput="updatePreview()"></div>
+
+  <div class="section-title">📦 Productos</div>
+  <div id="itemsContainer"></div>
+  <button class="btn-add-item" onclick="addItem()">+ Agregar producto</button>
+
+  <div class="row2" style="margin-bottom:14px">
+    <div class="field"><label>IVA (%)</label><input type="number" id="taxRate" value="0" min="0" max="100" oninput="updatePreview()"></div>
+    <div class="field"><label>Descuento (%)</label><input type="number" id="discountRate" value="0" min="0" max="100" oninput="updatePreview()"></div>
+  </div>
+
+  <div class="totals-box">
+    <div class="totals-row"><span class="lbl">Subtotal</span><span id="t-subtotal">$0,00</span></div>
+    <div class="totals-row" id="t-disc-row" style="display:none"><span class="lbl">Descuento</span><span id="t-discount"></span></div>
+    <div class="totals-row" id="t-tax-row" style="display:none"><span class="lbl">IVA</span><span id="t-tax"></span></div>
+    <div class="totals-row grand"><span>TOTAL</span><span id="t-total">$0,00</span></div>
+  </div>
+
+  <div class="field" style="margin-bottom:20px">
+    <label>Notas (opcional)</label>
+    <textarea id="notes" placeholder="Ej: CBU 123456... · Válido 15 días..." oninput="updatePreview()"></textarea>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-preview" onclick="switchTab('preview')">👁 Ver vista previa</button>
+    <button class="btn btn-pdf" onclick="downloadPDF()">⬇ Descargar PDF</button>
+    <button class="btn btn-whatsapp" onclick="sendWhatsApp()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      📥 Guardar PDF y enviar por WhatsApp
+    </button>
+  </div>
+</div>
+
+<!-- PREVIEW TAB -->
+
+<div class="panel" id="tab-preview">
+  <div id="receipt">
+    <div class="r-top">
+      <div>
+        <div class="r-commerce" id="p-commerce">Despensa el Chiqui</div>
+        <div class="r-commerce sub" id="p-address">Mercedez 91, Monte Caseros, Corrientes</div>
+        <div class="r-commerce sub" id="p-phone">3775 63-9628</div>
+      </div>
+      <div class="r-badge">
+        <div class="type" id="p-type">RECIBO</div>
+        <div class="num" id="p-num">#0001</div>
+      </div>
+    </div>
+    <div class="r-meta">
+      <div><div class="lbl">Fecha</div><div id="p-date">—</div></div>
+      <div><div class="lbl">Estado</div><div id="p-status">—</div></div>
+      <div><div class="lbl">Cliente</div><div id="p-client">—</div></div>
+      <div><div class="lbl">Pago</div><div id="p-payment">—</div></div>
+    </div>
+    <table>
+      <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody id="p-items"></tbody>
+    </table>
+    <div class="r-totals">
+      <div class="row"><span>Subtotal</span><span id="p-subtotal">$0,00</span></div>
+      <div class="row" id="p-disc-row" style="display:none"><span>Descuento</span><span id="p-discount"></span></div>
+      <div class="row" id="p-tax-row" style="display:none"><span>IVA</span><span id="p-tax"></span></div>
+      <div class="row grand"><span>TOTAL</span><span class="amt" id="p-total">$0,00</span></div>
+    </div>
+    <div class="r-notes" id="p-notes"></div>
+    <div class="r-footer" id="p-footer">Despensa el Chiqui · 3775 63-9628 · Gracias por su compra</div>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-pdf" onclick="downloadPDF()">⬇ Descargar PDF</button>
+    <button class="btn btn-whatsapp" onclick="sendWhatsApp()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+      📥 Guardar PDF y enviar por WhatsApp
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const { jsPDF } = window.jspdf;
+const COMMERCE = { name: 'Despensa el Chiqui', address: 'Mercedez 91, Monte Caseros, Corrientes', phone: '3775 63-9628' };
+
+// Init date
+document.getElementById('receiptDate').valueAsDate = new Date();
+
+// Show install banner on iPhone Safari
+if (/iPhone|iPad/i.test(navigator.userAgent) && !window.navigator.standalone) {
+  document.getElementById('install-banner').style.display = 'block';
+}
+
+// Tabs
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (i===0&&tab==='form')||(i===1&&tab==='preview')));
+  document.getElementById('tab-form').classList.toggle('active', tab==='form');
+  document.getElementById('tab-preview').classList.toggle('active', tab==='preview');
+  if (tab==='preview') { updatePreview(); window.scrollTo(0,0); }
+}
+
+// Items
+let items = [{ desc:'', qty:1, price:'' }];
+
+function pad(n) { return String(n||1).padStart(4,'0'); }
+
+function addItem() {
+  items.push({ desc:'', qty:1, price:'' });
+  renderItems(); updatePreview();
+}
+function removeItem(i) {
+  if(items.length===1) return;
+  items.splice(i,1); renderItems(); updatePreview();
+}
+function renderItems() {
+  document.getElementById('itemsContainer').innerHTML = items.map((it,i) => `
+    <div class="item-card">
+      ${items.length>1 ? `<button class="btn-remove" onclick="removeItem(${i})">✕ Quitar</button>` : ''}
+      <div class="item-desc">
+        <label>Producto / Servicio</label>
+        <input type="text" placeholder="Descripción" value="${it.desc}" oninput="items[${i}].desc=this.value;updatePreview()">
+      </div>
+      <div class="item-nums">
+        <div><label>Cantidad</label><input type="number" min="0.01" step="0.01" value="${it.qty}" oninput="items[${i}].qty=parseFloat(this.value)||0;updatePreview()"></div>
+        <div><label>Precio unit. $</label><input type="number" min="0" step="0.01" placeholder="0.00" value="${it.price||''}" oninput="items[${i}].price=parseFloat(this.value)||0;updatePreview()"></div>
+      </div>
+      <div class="item-total">Subtotal: <strong>${fmt(it.qty*(it.price||0))}</strong></div>
+    </div>
+  `).join('');
+}
+
+function fmt(n) {
+  return '$' + (n||0).toLocaleString('es-AR', { minimumFractionDigits:2, maximumFractionDigits:2 });
+}
+
+function calcTotals() {
+  const subtotal = items.reduce((s,it) => s + it.qty*(it.price||0), 0);
+  const disc = parseFloat(document.getElementById('discountRate').value)||0;
+  const tax  = parseFloat(document.getElementById('taxRate').value)||0;
+  const discAmt = subtotal*disc/100;
+  const taxAmt  = (subtotal-discAmt)*tax/100;
+  return { subtotal, discAmt, taxAmt, total: subtotal-discAmt+taxAmt, disc, tax };
+}
+
+function get(id) { return document.getElementById(id).value; }
+
+function updatePreview() {
+  // Header num
+  document.getElementById('hdr-num').textContent = '#' + pad(get('receiptNum'));
+
+  // Receipt info
+  document.getElementById('p-type').textContent = get('receiptType').toUpperCase();
+  document.getElementById('p-num').textContent  = '#' + pad(get('receiptNum'));
+
+  const d = document.getElementById('receiptDate').valueAsDate;
+  document.getElementById('p-date').textContent = d
+    ? d.toLocaleDateString('es-AR',{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'}) : '—';
+
+  const sMap = { pagado:'status-pagado', pendiente:'status-pendiente', cancelado:'status-cancelado' };
+  const sLbl = { pagado:'Pagado', pendiente:'Pendiente', cancelado:'Cancelado' };
+  const sv = get('receiptStatus');
+  document.getElementById('p-status').innerHTML = `<span class="status-badge ${sMap[sv]}">${sLbl[sv]}</span>`;
+  document.getElementById('p-client').textContent  = get('clientName') || '—';
+  document.getElementById('p-payment').textContent = get('paymentMethod');
+
+  // Items
+  document.getElementById('p-items').innerHTML = items.map(it => `
+    <tr>
+      <td>${it.desc||'<em style="color:#aaa">—</em>'}</td>
+      <td class="muted">${it.qty}</td>
+      <td class="muted">${fmt(it.price)}</td>
+      <td>${fmt(it.qty*(it.price||0))}</td>
+    </tr>`).join('');
+
+  // Totals
+  const { subtotal, discAmt, taxAmt, total, disc, tax } = calcTotals();
+  ['subtotal','discount','tax','total'].forEach(k => {});
+  document.getElementById('t-subtotal').textContent = fmt(subtotal);
+  document.getElementById('t-total').textContent    = fmt(total);
+  document.getElementById('p-subtotal').textContent = fmt(subtotal);
+  document.getElementById('p-total').textContent    = fmt(total);
+
+  const showDisc = disc>0;
+  const showTax  = tax>0;
+  document.getElementById('t-disc-row').style.display = showDisc?'flex':'none';
+  document.getElementById('t-tax-row').style.display  = showTax?'flex':'none';
+  document.getElementById('p-disc-row').style.display = showDisc?'flex':'none';
+  document.getElementById('p-tax-row').style.display  = showTax?'flex':'none';
+  if(showDisc){ document.getElementById('t-discount').textContent='-'+fmt(discAmt); document.getElementById('p-discount').textContent='-'+fmt(discAmt); }
+  if(showTax) { document.getElementById('t-tax').textContent=fmt(taxAmt); document.getElementById('p-tax').textContent=fmt(taxAmt); }
+
+  // Notes
+  const nv = get('notes');
+  const ne = document.getElementById('p-notes');
+  ne.style.display = nv ? 'block' : 'none';
+  ne.textContent = nv;
+}
+
+function buildPDF() {
+  const doc = new jsPDF({ unit:'mm', format:'a4' });
+  const { subtotal, discAmt, taxAmt, total, disc, tax } = calcTotals();
+  const W=210, M=20; let y=20;
+
+  // Header
+  doc.setFillColor(26,26,46); doc.rect(0,0,W,48,'F');
+  doc.setTextColor(200,149,58); doc.setFontSize(20); doc.setFont('helvetica','bold');
+  doc.text(COMMERCE.name, M, y+8);
+  doc.setTextColor(180,180,180); doc.setFontSize(8); doc.setFont('helvetica','normal');
+  [COMMERCE.address, COMMERCE.phone].forEach((l,i) => doc.text(l, M, y+15+i*5));
+
+  // Badge
+  const typeStr = get('receiptType').toUpperCase();
+  const numStr  = '#' + pad(get('receiptNum'));
+  doc.setFillColor(200,149,58); doc.roundedRect(130,y,60,26,3,3,'F');
+  doc.setTextColor(26,26,46); doc.setFontSize(8); doc.setFont('helvetica','bold');
+  doc.text(typeStr, 160, y+8, {align:'center'});
+  doc.setFontSize(16); doc.text(numStr, 160, y+20, {align:'center'});
+
+  y=58;
+  // Meta
+  doc.setFillColor(250,248,243); doc.roundedRect(M,y,W-M*2,28,3,3,'F');
+  const d = document.getElementById('receiptDate').valueAsDate;
+  const dateStr = d ? d.toLocaleDateString('es-AR',{day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'}) : '—';
+  const sLbl = {pagado:'PAGADO',pendiente:'PENDIENTE',cancelado:'CANCELADO'};
+  [['FECHA',dateStr],['ESTADO',sLbl[get('receiptStatus')]],['CLIENTE',get('clientName')||'—'],['PAGO',get('paymentMethod')]].forEach((m,i) => {
+    const x = M+8+(i%2)*85, my = y+7+Math.floor(i/2)*13;
+    doc.setTextColor(120,120,140); doc.setFontSize(6.5); doc.setFont('helvetica','bold'); doc.text(m[0],x,my);
+    doc.setTextColor(26,26,46); doc.setFontSize(8.5); doc.setFont('helvetica','normal'); doc.text(m[1],x,my+5.5);
+  });
+
+  y+=36;
+  // Table header
+  doc.setFillColor(26,26,46); doc.rect(M,y,W-M*2,8,'F');
+  doc.setTextColor(255,255,255); doc.setFontSize(7); doc.setFont('helvetica','bold');
+  doc.text('DESCRIPCIÓN',M+3,y+5.5);
+  doc.text('CANT.',128,y+5.5); doc.text('P. UNIT.',148,y+5.5); doc.text('TOTAL',188,y+5.5,{align:'right'});
+
+  y+=8; doc.setFont('helvetica','normal');
+  items.forEach((it,idx) => {
+    if(idx%2===0){ doc.setFillColor(250,248,243); doc.rect(M,y,W-M*2,9,'F'); }
+    doc.setTextColor(26,26,46); doc.setFontSize(8.5);
+    doc.text(it.desc||'—',M+3,y+6);
+    doc.setTextColor(100,100,120);
+    doc.text(String(it.qty),133,y+6,{align:'center'});
+    doc.text(fmt(it.price),168,y+6,{align:'right'});
+    doc.setTextColor(26,26,46); doc.setFont('helvetica','bold');
+    doc.text(fmt(it.qty*(it.price||0)),188,y+6,{align:'right'});
+    doc.setFont('helvetica','normal'); y+=9;
+  });
+
+  y+=6;
+  const tX=125;
+  const addRow = (lbl,val,bold,accent) => {
+    doc.setFontSize(bold?11:9); doc.setFont('helvetica',bold?'bold':'normal');
+    const c = bold&&accent ? [200,149,58] : bold ? [26,26,46] : [120,120,140];
+    doc.setTextColor(...c); doc.text(lbl,tX,y); doc.text(val,188,y,{align:'right'}); y+=bold?9:7;
+  };
+  doc.setDrawColor(220,220,220); doc.line(M,y-2,W-M,y-2);
+  addRow('Subtotal',fmt(subtotal),false);
+  if(disc>0) addRow(`Descuento (${disc}%)`,'-'+fmt(discAmt),false);
+  if(tax>0)  addRow(`IVA (${tax}%)`,fmt(taxAmt),false);
+  doc.setDrawColor(26,26,46); doc.line(tX,y-2,W-M,y-2); y+=2;
+  addRow('TOTAL',fmt(total),true,true);
+
+  const nv = get('notes');
+  if(nv){ y+=6; doc.setFillColor(245,232,208); doc.roundedRect(M,y,W-M*2,14,3,3,'F'); doc.setFillColor(200,149,58); doc.rect(M,y,3,14,'F'); doc.setTextColor(26,26,46); doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.text(nv,M+6,y+8); y+=18; }
+
+  // Footer
+  doc.setDrawColor(230,230,230); doc.line(M,272,W-M,272);
+  doc.setTextColor(140,140,160); doc.setFontSize(7.5); doc.setFont('helvetica','normal');
+  doc.text(`${COMMERCE.name} · ${COMMERCE.phone} · Gracias por su compra`, W/2, 279, {align:'center'});
+
+  return doc;
+}
+
+function downloadPDF() {
+  const doc = buildPDF();
+  const fname = `${get('receiptType')}_${pad(get('receiptNum'))}_${get('clientName')||'cliente'}.pdf`.replace(/\s+/g,'_');
+  doc.save(fname);
+  showToast('✅ PDF descargado');
+}
+
+function sendWhatsApp() {
+  const doc   = buildPDF();
+  const fname = `${get('receiptType')}_${pad(get('receiptNum'))}_${get('clientName')||'cliente'}.pdf`.replace(/\s+/g,'_');
+
+  // Siempre forzar descarga directa a la carpeta Descargas
+  doc.save(fname);
+
+  showToast('✅ PDF guardado en Descargas → abrilo y compartí a WhatsApp');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+renderItems(); updatePreview();
+</script>
+
+</body>
+</html>
